@@ -151,26 +151,29 @@ Object.assign(pairs,{ふぁ:'fa',ふぃ:'fi',ふぇ:'fe',ふぉ:'fo',てぃ:'ti'
 // Do not globally replace ha/he inside words (e.g. はは, はじめ, へや).
 // Verified conversational expressions from the supplied textbook Word chapters (4, 7–12).
 const textbookFixedExpressions=new Map([["そうですね","soo desu ne"],["そうですか","soo desu ka"],["そうです","soo desu"],["ああそうですか","aa soo desu ka"],["いいですね","ii desu ne"],["いいですよ","ii desu yo"],["わかりました","wakarimashita"],["どうしたんですか","doo shitan desu ka"],["こちらはいかがですか","kochira wa ikaga desu ka"],["どちらも","dochira mo"],["ところで","tokoro de"],["またきます","mata kimasu"],["おまたせしました","omatase shimashita"],["いらっしゃいませ","irasshaimase"],["すみません","sumimasen"],["もうしわけありません","mooshiwake arimasen"],["しょうしょうおまちください","shooshoo omachi kudasai"],["はいどうぞ","hai doozo"],["どうもありがとうございます","doomo arigatoo gozaimasu"],["ありがとうございます","arigatoo gozaimasu"],["ありがとうございました","arigatoo gozaimashita"],["よろしくおねがいします","yoroshiku onegai shimasu"],["どうぞよろしくおねがいします","doozo yoroshiku onegai shimasu"],["もしもし","moshi moshi"],["まあまあです","maamaa desu"],["ぜんぶで","zenbu de"],["いくらですか","ikura desu ka"],["これをください","kore o kudasai"],["それをください","sore o kudasai"],["どこがいたいんですか","doko ga itain desu ka"],["どこへいきたいですか","doko e ikitai desu ka"],["なにがほしいですか","nani ga hoshii desu ka"],["いいえ","iie"],["はい","hai"],["あのう","anoo"],["じゃあ","jaa"],["ええ","ee"],["どうも","doomo"],["そうですねえ","soo desu nee"]]);
-const textbookGrammarPatterns=[{"pattern":"(?:これ|それ|あれ|ここ|そこ|あそこ|わたし|あなた|ぼく|きょう|あした|きのう)は","from":"は","to":"わ"},{"pattern":"(?:こちら|そちら|あちら|どちら|この|その|あの|どの|なん|なに|だれ|どこ|いつ|いくら|どれ|どんな|どっち|みんな|だれか|なにか|どこか)は","from":"は","to":"わ"},{"pattern":"(?:[ぁ-んー]{2,})(?:には|では|とは|からは|までは|よりは)","from":"は","to":"わ"},{"pattern":"(?:[ぁ-んー]{2,})(?:へ|への)(?=[ぁ-んー]*$)","from":"へ","to":"え"},{"pattern":"(?:[ぁ-んー]{2,})を(?=[ぁ-んー]*$)","from":"を","to":"お"}].map(r=>({re:new RegExp(r.pattern,'g'),from:r.from,to:r.to}));
+const textbookGrammarPatterns=[{"pattern":"(?:これ|それ|あれ|ここ|そこ|あそこ|わたし|あなた|ぼく|きょう|あした|きのう)は","from":"は","to":"わ"},{"pattern":"(?:こちら|そちら|あちら|どちら|この|その|あの|どの|なん|なに|だれ|どこ|いつ|いくら|どれ|どんな|どっち|みんな|だれか|なにか|どこか)は","from":"は","to":"わ"},{"pattern":"(?:[ぁ-んー]{2,})(?:には|では|とは|からは|までは|よりは)","from":"は","to":"わ"},{"pattern":"(?:[ぁ-んー]{2,})(?:へ|への)(?=[ぁ-んー]*$)","from":"へ","to":"え"}].map(r=>({re:new RegExp(r.pattern,'g'),from:r.from,to:r.to}));
 function contextualRomaji(text){
  const fixedKey=text.replace(/[\s　。、！？!?…・]/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
  if(textbookFixedExpressions.has(fixedKey))return verifiedExpressionRomaji(textbookFixedExpressions.get(fixedKey));
- const hiragana=text.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
- let t=hiragana;
- for(const rule of textbookGrammarPatterns)t=t.replace(rule.re,m=>m.slice(0,-1)+rule.to);
- if(t==='は')t='わ';
- else if(t==='へ')t='え';
- else if(t==='を')t='お';
- else {
-  // Particle へ followed by genitive の, including fragments after kanji.
-  t=t.replace(/への/g,'えの');
-  // Frequently occurring clause-final topic particle sequences.
-  t=t.replace(/(これ|それ|あれ|ここ|そこ|あそこ|わたし|あなた|ぼく|きょう|あした|きのう|こんにちは|こんばんは|では|には|とは|のは|ても|で|に|と|の)は(?=$|[。、！？\s])/g,(m,p)=>p+'わ');
-  t=t.replace(/(こんにちは|こんばんは)$/g,m=>m.slice(0,-1)+'わ');
-  // A final は following an identifiable particle sequence.
-  t=t.replace(/(に|で|と|の|から|まで|より)は$/g,'$1わ');
+ const t=toHiragana(text),particles=new Map();
+ if(t==='は'||t==='へ'||t==='を')return ({は:'wa',へ:'e',を:'o'})[t];
+ for(const rule of textbookGrammarPatterns) {
+  if(rule.from==='を')continue;
+  for(const m of t.matchAll(rule.re)){
+   const index=m.index+m[0].lastIndexOf(rule.from);
+   if(index>=m.index)particles.set(index,rule.to);
+  }
  }
- return romaji(t);
+ for(const m of t.matchAll(/への/g))particles.set(m.index,'え');
+ for(const m of t.matchAll(/(?:これ|それ|あれ|ここ|そこ|あそこ|わたし|あなた|ぼく|きょう|あした|きのう|こんにちは|こんばんは|では|には|とは|のは|ても|で|に|と|の)は(?=$|[。、！？\s])/g))particles.set(m.index+m[0].length-1,'わ');
+ if(/(?:こんにちは|こんばんは|(?:に|で|と|の|から|まで|より)は)$/.test(t))particles.set(t.length-1,'わ');
+ // A literal を never belongs to a modern lexical word.
+ for(let i=0;i<t.length;i++)if(t[i]==='を')particles.set(i,'お');
+ let result='',start=0;
+ for(const [i,p] of [...particles].sort((a,b)=>a[0]-b[0])){
+  result+=romaji(t.slice(start,i))+romaji(p);start=i+1;
+ }
+ return result+romaji(t.slice(start));
 }
 const kanaOnly=/^[ぁ-ゖァ-ヺー・\s]+$/;
 const kanaModeStorageKey='esakits.kana-romaji.kana-mode.v1';
@@ -184,9 +187,8 @@ let showPositionGuides=false;
 let previousItems=[];
 const samples=['こちらをご確認ください','ご利用ありがとうございます','お子様が含まれています','管理してください','忘れないようにしてください','気をつけてください','日本語を勉強しています','よろしくおねがいします','お待ちしております','これから始めます','ご協力をお願いします','こちらで確認できます','もう一度お試しください','ここには何がありますか','ご覧いただきありがとうございます'];const ngrams=new Map();for(const sentence of samples){for(let n=2;n<=3;n++)for(let i=0;i<=sentence.length-n;i++){const k=sentence.slice(i,i+n);ngrams.set(k,(ngrams.get(k)||0)+1)}}function languageScore(t){let score=0;for(let n=2;n<=3;n++)for(let i=0;i<=t.length-n;i++)score+=Math.log1p(ngrams.get(t.slice(i,i+n))||0);return score}
 
-// UniDic Lite 1.0.8: verified katakana common-noun entries extracted from sys.dic.
-// Curated classroom subset; dictionary attribution and BSD notice below.
-const katakanaLexicon=new Set(["コーヒー","スーパー","パーティー","テレビ","ラジオ","カメラ","パソコン","コンピューター","タクシー","バス","ホテル","レストラン","カフェ","コンビニ","デパート","エレベーター","エスカレーター","トイレ","シャワー","ベッド","テーブル","イス","チェア","ドア","ノート","ペン","カード","チケット","パスポート","ビザ","バッグ","スーツケース","リュック","サンダル","シャツ","セーター","コート","ジャケット","ズボン","スカート","ネクタイ","スーツ","ワイシャツ","ジーンズ","パンツ","シューズ","サッカー","テニス","バスケットボール","バレーボール","スポーツ","プール","ジム","ゲーム","アニメ","マンガ","ニュース","メール","インターネット","ウェブサイト","アプリ","ダウンロード","アップロード","ファイル","フォルダー","プリンター","コピー","スキャン","メニュー","ランチ","ディナー","パン","サンドイッチ","ハンバーガー","ピザ","パスタ","スパゲッティ","カレー","サラダ","スープ","ステーキ","チキン","ビーフ","ポーク","ハム","ソーセージ","チーズ","バター","ミルク","ヨーグルト","アイス","チョコレート","ケーキ","クッキー","ジュース","コーラ","ビール","ワイン","シャンパン","ウイスキー","レモン","オレンジ","バナナ","リンゴ","メロン","イチゴ","トマト","キャベツ","レタス","ジャガイモ","タマネギ","ニンジン","エビ","カニ","イカ","タコ","マグロ","サケ","サーモン","アルバイト","パート","サービス","セール","バーゲン","サイズ","センチ","メートル","キロ","グラム","リットル","ドル","ユーロ","クラス","テスト","レポート","キャンパス","センター","エアコン","ストーブ","スイッチ","リモコン","カレンダー","スケジュール","ミーティング","プレゼント","クリスマス","デート","パートナー","グループ","チーム","クラブ","コンサート","ライブ","カラオケ","ギター","ピアノ","バイオリン","ドラム","ダンス","ジャズ","ロック","クラシック","ポスター","カタログ","パンフレット","ガイド","マップ","ポイント","クーポン","レシート","レジ","カウンター","オフィス","ビル","アパート","マンション","ベランダ","キッチン","バスルーム","リビング","ルーム","フロント","ロビー","チェックアウト","キャンセル","エラー","スタート","ストップ","ボタン","スクリーン","モニター","キーボード","マウス","タッチ","タップ","クリック","コード","パスワード","アカウント","ネットワーク","データ","システム","プログラム","ソフトウェア","ハードウェア","デザイン","イメージ","チャンス","タイミング","トラブル","アドバイス","コミュニケーション"]);
+// OCR correction candidates: vocabulary attested in at least two of five introductory textbook series.
+const katakanaLexicon=new Set(classroomData.katakana);
 
 // Lesson 1–12 vocabulary: exact Japanese surface-to-reading matches from the user-supplied chapter index.
 // Readings are kana; romanization is performed by the existing romaji() function.
@@ -273,9 +275,9 @@ for(const [written,reading] of sourceVerbEntries){
 const textbookKatakana=new Set([...textbookReadings.keys(),...textbookKanaVocabulary].filter(k=>/^[ァ-ヺー]+$/.test(k)));
 function editDistance(a,b){const prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let last=prev[0];prev[0]=i;for(let j=1;j<=b.length;j++){const old=prev[j];prev[j]=Math.min(prev[j]+1,prev[j-1]+1,last+(a[i-1]===b[j-1]?0:1));last=old}}return prev[b.length]}
 function dictionaryCandidate(t){
- if(!/^[ァ-ヺー]{3,}$/.test(t)||katakanaLexicon.has(t)||textbookKatakana.has(t))return t;
+ if(!/^[ァ-ヺー]{3,}$/.test(t)||katakanaLexicon.has(t))return t;
  let best=null,bestScore=0,runner=0;
- for(const w of new Set([...katakanaLexicon,...textbookKatakana])){
+ for(const w of katakanaLexicon){
   if(Math.abs(w.length-t.length)>1||w.length<3)continue;
   const d=editDistance(t,w);
   if(d>1)continue;
