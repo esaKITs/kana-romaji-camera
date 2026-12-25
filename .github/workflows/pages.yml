@@ -48,6 +48,22 @@ jobs:
         run: BROWSER=webkit node scripts/engine-browser-test.mjs
       - name: Record published source revision
         run: node -e 'require("fs").writeFileSync("dist/deployment.json", JSON.stringify({commit:process.env.GITHUB_SHA,engine:"MeikiOCR Web",runtime:"ONNX Runtime Web 1.30.0"})+"\n")'
+      - name: Check out dictionary test version without changing production
+        uses: actions/checkout@v4
+        with:
+          ref: f1af4edc02cd2a9dacf7b299ccce29019830e4e9
+          path: .classroom-preview
+      - name: Build separate classroom dictionary test app
+        working-directory: .classroom-preview/meikiocr-test
+        run: |
+          npm ci
+          cp -a "$GITHUB_WORKSPACE/meikiocr-test/public/vendor" public/
+          cp -a "$GITHUB_WORKSPACE/meikiocr-test/models" .
+          npm run build
+          npm test
+          node -e 'require("fs").writeFileSync("dist/deployment.json",JSON.stringify({commit:"f1af4edc02cd2a9dacf7b299ccce29019830e4e9",variant:"classroom-dictionary-test"})+"\n")'
+          mkdir -p "$GITHUB_WORKSPACE/meikiocr-test/dist/classroom-test"
+          cp -a dist/. "$GITHUB_WORKSPACE/meikiocr-test/dist/classroom-test/"
       - name: Read existing Pages configuration
         uses: actions/configure-pages@v5
       - name: Upload verified application
