@@ -21,13 +21,14 @@ function invariantWords(){
  if(!invariantPronunciationWords){
   // Existing, reviewed kana vocabulary supplies boundaries without importing
   // kanji readings into OCR. No guesses for unmatched characters are allowed.
-  invariantPronunciationWords=new Set([...textbookReadings.values(),...katakanaLexicon,...textbookFixedExpressions.keys(),...pronunciationTails,
+  invariantPronunciationWords=new Set([...Object.keys(classroomData.pronunciations),...katakanaLexicon,...textbookFixedExpressions.keys(),...pronunciationTails,
    'ている','ています','ていました','ない','なかった','から','まで','より','けれど','けど','おねがいします'].map(toHiragana).filter(t=>/^[ぁ-ゖー]+$/.test(t)));
  }
  return invariantPronunciationWords;
 }
 function knownPronunciation(kana){
  if(pronunciationOverrides.has(kana))return pronunciationOverrides.get(kana);
+ if(Object.hasOwn(classroomData.pronunciations,kana))return classroomData.pronunciations[kana];
  if(Object.hasOwn(pronunciationLexicon,kana))return pronunciationLexicon[kana];
  return null;
 }
@@ -63,12 +64,12 @@ function pronounceKanaRun(kana){
  pronunciationCache.set(kana,result);return result;
 }
 function pronunciationKana(text){
- return toHiragana(text).replace(/[ぁ-ゖー]+/g,pronounceKanaRun);
+ return toHiragana(text).replace(/[ぁ-ゑん-ゖー]+/g,pronounceKanaRun);
 }
 function romanizeUnits(text,mode=longVowelMode){
  const kana=pronunciationKana(text),units=[];
  for(let i=0;i<kana.length;i++){
-  const c=kana[i],pair=kana.slice(i,i+2),next=pairs[kana.slice(i+1,i+3)]||map[kana[i+1]]||'';
+  const c=kana[i],pair=kana.slice(i,i+2),next=kana[i+1]==='を'?'':(pairs[kana.slice(i+1,i+3)]||map[kana[i+1]]||'');
   if(c==='ー'){
    const last=units[units.length-1],v=last?.text.match(/[aeiou]$/)?.[0];
    if(v){if(mode==='macron')last.text=last.text.slice(0,-1)+vowelMacrons[v];else units.push({start:i,end:i+1,text:v})}
@@ -82,20 +83,8 @@ function romanizeUnits(text,mode=longVowelMode){
  return units;
 }
 function romaji(text,mode=longVowelMode){return romanizeUnits(text,mode).map(x=>x.text).join('')}
-function rubyPronunciationKana(text){
- const kana=pronunciationKana(text);
- // Only verified kanji ruby gets this orthographic long-vowel conversion.
- // The ordinary kana path retains its lexical safeguards (e.g. おもう).
- return kana.replace(/([おこそとのほもよろごぞどぼぽょぉ])う/g,'$1ー')
-            .replace(/([うくすつぬふむゆるぐずづぶぷゅぅ])う/g,'$1ー')
-            .replace(/([おこそとのほもよろごぞどぼぽょぉ])お/g,'$1ー');
-}
-function rubyKanjiRomaji(text,mode=longVowelMode){
- const kana=toHiragana(text);
- // Respect reviewed exceptions rather than turning an arbitrary ou into ō.
- if(pronunciationOverrides.has(kana)&&pronunciationOverrides.get(kana)===kana)return romaji(kana,mode);
- return romanizeUnits(rubyPronunciationKana(text),mode).map(x=>x.text).join('');
-}
+function rubyPronunciationKana(text){return pronunciationKana(text);}
+function rubyKanjiRomaji(text,mode=longVowelMode){return romaji(text,mode);}
 
 function verifiedExpressionRomaji(text){
  // These existing fixed expressions are reviewed pronunciation strings, not

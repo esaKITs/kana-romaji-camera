@@ -89,3 +89,47 @@ test('object reset cannot restore old recognition details when toggling',()=>{
  const h=load();h.run('lastRecognitionDetails={text:"old",items:[],diagnosis:"old"};resetObjectState()');
  assert.equal(h.run('lastRecognitionDetails'),null);h.emit('long-vowels','click');assert.equal(h.get('recognized').textContent,'');
 });
+
+test('classroom dictionary coverage and pending pronunciations',()=>{
+ const h=load();
+ assert.equal(h.run('classroomData.selection.workingRows'),10998);
+ assert.equal(h.run('classroomData.selection.minimumSeries'),2);
+ assert.equal(h.run('classroomData.selection.heldRows'),5);
+ assert.equal(h.run('katakanaLexicon.size'),386);
+ assert.equal(h.run('Object.keys(classroomData.pronunciations).length'),10971);
+ assert.equal(h.run('Object.entries(classroomData.pronunciations).filter(([k,p])=>pronunciationKana(k)!==p).length'),0);
+ assert.equal(h.run('Object.hasOwn(classroomData.pronunciations,"こういう")'),true);
+ for(const k of ['こう','そう','よう','ふうん','は','うまくいいて','むかえにいいた','きゅうにだった','ねつがあらない','にんきがあれる']){
+  h.put('key',k);assert.equal(h.run('Object.hasOwn(classroomData.pronunciations,key)'),false,k);
+ }
+ for(const k of ['うまくいって','むかえにいった','ねつがない','にんきがなかった','きょうみがない']){
+  h.put('key',k);assert.equal(h.run('Object.hasOwn(classroomData.pronunciations,key)'),true,k);
+ }
+});
+test('reviewed vowels, gemination, vowel sequences and consecutive long vowels',()=>{
+ const h=load(),cases=[
+ ['こういう','kooyuu','kōyū'],['どういう','dooyuu','dōyū'],['もう','moo','mō'],['しゅうごうしろ','shuugooshiro','shūgōshiro'],['きいろ','kiiro','kiiro'],['ちいき','chiiki','chiiki'],['ばあい','baai','baai'],['みずうみ','mizuumi','mizuumi'],
+ ['えきいん','ekiin','ekiin'],['からあげ','karaage','karaage'],['けいと','keito','keito'],['めい','mei','mei'],
+ ['いう','yuu','yū'],['いいます','iimasu','īmasu'],['おもおう','omooo','omoō'],['けいえい','keeee','kēē'],
+ ['たちいりきんし','tachiirikinshi','tachiirikinshi'],['スパゲッティ','supagetti','supagetti'],['スパゲティー','supagetii','supagetī']
+ ];
+ for(const [input,double,macron] of cases){h.put('input',input);h.run('longVowelMode="double"');assert.equal(h.run('contextualRomaji(input)'),double,input);h.run('longVowelMode="macron"');assert.equal(h.run('contextualRomaji(input)'),macron,input);}
+});
+test('particle boundary survives pronunciation lookup without adding overlay spaces',()=>{
+ const h=load(),cases=[['おとこのこを','otokonokoo','otokonokoo'],['ほんをおく','honooku','honooku'],['ぎゅうにゅうをのむ','gyuunyuuonomu','gyūnyūonomu'],['へやへの','heyaeno','heyaeno']];
+ for(const [input,double,macron] of cases){h.put('input',input);h.run('longVowelMode="double"');assert.equal(h.run('contextualRomaji(input)'),double,input);h.run('longVowelMode="macron"');assert.equal(h.run('contextualRomaji(input)'),macron,input);}
+ assert.equal(h.run('romaji("ほんをおく")'),'honooku');
+ assert.equal(h.run('rubyKanjiRomaji("けいと")'),'keito');
+});
+test('OCR candidates use the selected list; unambiguous corrections and excluded valid words',()=>{
+ const h=load();
+ assert.equal(h.run('Array.from(katakanaLexicon).filter(w=>dictionaryCandidate(w)!==w).length'),0);
+ assert.equal(h.run('katakanaLexicon.has("ジャガイモ")'),true);
+ assert.equal(h.run('katakanaLexicon.has("センチ")'),true);
+ for(const input of ['サンダル','ヨーグルト','パスワード','キャンセル','マクドナルド','アブラカダブラ']){
+  h.put('input',input);assert.equal(h.run('katakanaLexicon.has(input)'),false);assert.equal(h.run('dictionaryCandidate(input)'),input,input);
+ }
+ for(const [input,expected] of [['コンピュータア','コンピューター'],['チョコレト','チョコレート'],['スパゲティ','スパゲティ']]){
+  h.put('input',input);assert.equal(h.run('dictionaryCandidate(input)'),expected,input);
+ }
+});
