@@ -30,12 +30,13 @@ jobs:
         run: npm ci
       - name: Build and verify models, WASM and source licenses
         run: npm run build
+      # Browser dependencies also install the fonts used by native canvas layout tests.
+      - name: Install browser test runtimes
+        run: npx playwright install --with-deps chromium webkit
       - name: Controller, palette and adapter regressions
         run: npm test
       - name: OpenCV real movement, rotation and object-change regressions
         run: OPENCV_JS=./public/vendor/opencv.js node scripts/opencv-test.cjs
-      - name: Install browser test runtimes
-        run: npx playwright install --with-deps chromium webkit
       - name: Portrait camera controls, scrolling and light-toggle interface
         run: node scripts/controls-browser-test.mjs
       - name: Long-vowel toggle and persisted romanization in Chromium and WebKit
