@@ -20,8 +20,12 @@ const pronunciationBytes=await readFile('data/kana-pronunciations.json');
 const pronunciationMeta=JSON.parse(await readFile('data/kana-pronunciations.meta.json','utf8'));
 const pronunciationData=JSON.parse(pronunciationBytes);
 if(createHash('sha256').update(pronunciationBytes).digest('hex')!==pronunciationMeta.sha256||pronunciationBytes.length!==pronunciationMeta.bytes||Object.keys(pronunciationData).length!==pronunciationMeta.entries)throw Error('Pronunciation dictionary integrity');
+const classroomData=JSON.parse(await readFile('data/classroom-kana.json','utf8'));
+if(classroomData.selection.minimumSeries!==2||classroomData.katakana.length!==classroomData.selection.ocrKatakana||
+ new Set(classroomData.katakana).size!==classroomData.katakana.length||Object.keys(classroomData.pronunciations).length!==classroomData.selection.activeKanaKeys)
+ throw Error('Classroom vocabulary integrity');
 const romanization=await readFile('src/romanization-controller.js','utf8');
-let code=match[1].replace('/* ROMANIZATION_CONTROLLER */','const pronunciationLexicon='+JSON.stringify(pronunciationData)+';\n'+romanization).replaceAll('window.Tesseract','window.MeikiOCR').replaceAll('Tesseract.createWorker','window.MeikiOCR.createWorker');
+let code=match[1].replace('/* ROMANIZATION_CONTROLLER */','const pronunciationLexicon='+JSON.stringify(pronunciationData)+';\nconst classroomData='+JSON.stringify(classroomData)+';\n'+romanization).replaceAll('window.Tesseract','window.MeikiOCR').replaceAll('Tesseract.createWorker','window.MeikiOCR.createWorker');
 // The current baseline contains a missing statement separator. Fix the derived
 // experiment only; never edit the repository root's published application.
 code=code.replace('await ensureLiveWorker()if','await ensureLiveWorker();if');
